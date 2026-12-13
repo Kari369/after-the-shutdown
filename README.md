@@ -4,6 +4,8 @@ Officials make promises while a story is in the news. After the headlines, who c
 
 Built for the Blindspot hackathon, 12 to 13 December 2026.
 
+![The Stories page on a computer. The top story is 387 typhoon homes in Bogo City, 869 days overdue.](images/computer-stories.png)
+
 ## What it does
 
 1. **Meet Scoop.** A small reporter asks whether you're a journalist, then what you cover or care about, and personalises the app.
@@ -11,6 +13,10 @@ Built for the Blindspot hackathon, 12 to 13 December 2026.
 3. **Follow it up.** Each story has interview questions, a records request, a share image, a radio script and a log for every reply or silence.
 4. **Build a case file.** Add your own angle, then copy, save, print, email or send it on WhatsApp. You can also copy a handover link, so another reporter can open the case on their own device and carry on.
 5. **Hear from the public.** Anyone can compare issues, vote, say "This affects me", add what they know or report an ignored issue.
+
+| Meet Scoop | Open a story | Ask Scoop | Hear from the public |
+|:---:|:---:|:---:|:---:|
+| <img src="images/phone-welcome.png" width="170" alt="Scoop asks whether you are a journalist"> | <img src="images/phone-story.png" width="170" alt="One story, with the days overdue, who is responsible and the source"> | <img src="images/phone-scoop.png" width="170" alt="Scoop answers a typed question about homes in the Philippines"> | <img src="images/phone-community.png" width="170" alt="The community page, where people vote on which story to follow up"> |
 
 You can also type to Scoop. It finds stories by country or topic, answers questions about the app, and says so when it can't help.
 
@@ -64,6 +70,7 @@ There is one exception. When the page is opened inside Claude, Claude answers in
 | `finder.js` | The promise finder |
 | `data.js` | The stories, sources and information laws |
 | `embed.html` | A live counter for news websites |
+| `images` | Pictures for this page, taken on 13 December 2026 |
 | `tests.html` | 61 checks. Open it in a browser to run them. |
 | `RESEARCH.md` | Sources, rivals, testing and limits |
 
