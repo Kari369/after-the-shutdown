@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tests</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:auto;padding:20px}li{margin:6px 0}.bad{color:#c8102e;font-weight:700}</style>
+</head>
+<body>
+<h1>Tests</h1>
+<p>We wrote these checks ourselves. They show that the app does what we intended. They don't show how well the promise finder does on real news.</p>
+<p id="sum"></p><ul id="out"></ul>
+<div id="toast" hidden></div>
+<script>window.COMMUNITY = { url: '', key: '' };</script>
+<script src="data.js"></script>
+<script src="finder.js"></script>
+<script src="core.js"></script>
+<script src="community.js"></script>
+<script src="casefile.js"></script>
+<script src="answers.js"></script>
+<script>
+const results = [];
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  results.push({ ok, name });
+  const item = document.createElement('li');
+  item.textContent = ok ? `Pass: ${name}` : `Fail: ${name} (got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)})`;
+  if (!ok) item.className = 'bad';
+  document.getElementById('out').append(item);
+}
+
+// ---------- The promise finder ----------
+// [sentence, is it a promise or order?, expected due date]. The story date is 2 March 2026.
+const SENTENCES = [
+  ['The water ministry promised to test every well in the area within 60 days.', true, '2026-05-01'],
+  ['A judge ordered the factory owner to remove the chemical drums by 30 June 2026.', true, '2026-06-30'],
+  ['The environment agency agreed to publish the full test results by the end of the year.', true, '2026-12-31'],
+  ['The court directed the Treasury to pay residents Sh130 million by December 15, 2026.', true, '2026-12-15'],
+  ['The company pledged to build 200 homes for displaced families before March 2027.', true, '2027-03-31'],
+  ['Officials said the state will compensate 450 households within three months.', true, '2026-06-02'],
+  ['The governor vowed to clean the river.', true, ''],
+  ['The mining company must relocate the families by 1 May.', true, '2026-05-01'],
+  ['The cabinet approved $20 million to rebuild the clinic by 2028.', true, '2028-12-31'],
+  ['The council will repair the drains, the mayor said.', true, ''],
+  ['Residents of Riverside marched on Monday after the river turned red.', false, ''],
+  ['The company has denied causing the pollution.', false, ''],
+  ['Heavy rain could make the spill worse this week.', false, ''],
+  ['We will win the season, the coach told fans at the match.', false, ''],
+  ['The factory closed in November 2025 after tests found lead.', false, ''],
+  ['Will the government pay the families?', false, ''],
+  ['The minister visited the hospital and met patients on Tuesday.', false, ''],
+  ['Doctors said lead can harm the brains of young children.', false, '']
+];
+for (const [text, isPromise, due] of SENTENCES) {
+  const found = PromiseFinder.findPromises(text, '2026-03-02')[0];
+  check(`Finder: ${text}`, [Boolean(found), found ? found.due : ''], [isPromise, due]);
+}
+
+// ---------- Dates and status ----------
+store.logs = {};
+const makePromise = extra => ({ id: 'test', what: 'Fix the well', who: '', due: '', since: '', ask: '', evidence: '', evidenceDate: '', sources: [], story: { id: 'x', title: 'Test', place: 'Town', country: 'Other', promises: [] }, ...extra });
+const labelFor = extra => statusOf(makePromise(extra)).label;
+check('Yesterday is 1 day overdue', labelFor({ due: addDays(today(), -1) }), '1 day overdue');
+check('Today is due today', labelFor({ due: today() }), 'Due today');
+check('Ten days ahead is due in 10 days', labelFor({ due: addDays(today(), 10) }), 'Due in 10 days');
+check('No deadline counts the wait', labelFor({ since: addDays(today(), -5) }), 'Waiting 5 days');
+check('No dates at all', labelFor({}), 'No deadline given');
+check('Dates cross a leap day correctly', days('2028-02-28', '2028-03-01'), 2);
+store.logs.test = [{ date: today(), result: 'newdate', newDue: addDays(today(), 3) }];
+check('A new date replaces the old one', labelFor({ due: addDays(today(), -9) }), 'Due in 3 days');
+store.logs.test.push({ date: today(), result: 'kept' });
+check('A kept promise is marked kept', labelFor({ due: addDays(today(), -9) }), 'Kept');
+store.logs = {};
+
+// ---------- Matching ----------
+const ids = profile => matchStories(profile, window.STORIES).map(match => match.story.id);
+check('Water and Americas finds the First Nations story first', ids({ topics: ['Water'], region: 'Americas' })[0], 'canada-water');
+check('Schools finds only the South Africa story', ids({ topics: ['Schools'], region: 'Anywhere' }), ['sa-toilets']);
+check('A region alone matches nothing', ids({ topics: [], region: 'Africa' }), []);
+check('No answers match nothing', ids({}), []);
+
+// ---------- The stories ----------
+const promises = window.STORIES.flatMap(story => story.promises);
+check('Every promise has its own id', new Set(promises.map(p => p.id)).size, promises.length);
+check('Every promise has evidence, a date and a web source', promises.filter(p => !p.evidence || !p.evidenceDate || !p.sources.length || p.sources.some(s => !safeUrl(s.url))).map(p => p.id), []);
+check('Every story uses known topics and regions', window.STORIES.filter(s => s.topics.some(t => !window.TOPICS.includes(t)) || [].concat(s.region).some(r => !window.REGIONS.includes(r))).map(s => s.id), []);
+
+// ---------- Safety ----------
+check('Script links are blocked', safeUrl('javascript:alert(1)'), '');
+check('Pasted code is shown as text', el('p', {}, '<img src=x>').children.length, 0);
+const report = issueAsStory({ id: '1', title: 'Broken street lights', details: 'Dark since March', place: 'Town', country: 'Ghana', topic: 'Housing', source: 'javascript:alert(1)', created_at: '2026-12-13T00:00:00Z' });
+check('Community reports say they are not checked', [report.promises[0].evidence.includes('not checked'), postText(promisesOf(report)[0]).includes('not checked yet'), shortCase([report]).includes('Not checked yet')], [true, true, true]);
+check('A report can’t carry a script link', report.promises[0].sources[0].url, '');
+check('A case file lists every source', window.STORIES.every(story => story.promises.every(p => p.sources.every(s => fullCase([story]).includes(s.url)))), true);
+
+// ---------- Handing over a case file ----------
+store.caseTitle = 'Homes “not built”';
+store.logs = { 'bogo-homes': [{ date: '2026-12-13', result: 'asked', office: 'City hall', note: 'No reply' }] };
+const bogo = window.STORIES.filter(story => story.promises.some(p => p.id === 'bogo-homes'));
+const handed = unpackCase(packCase(bogo, true));
+check('A handover link keeps the title, story and log', [handed.title, handed.stories.length, handed.logs['bogo-homes'][0].office], ['Homes “not built”', 1, 'City hall']);
+check('The contact log is left out unless it is ticked', unpackCase(packCase(bogo, false)).logs, {});
+check('A broken link is refused', [unpackCase('abc'), unpackCase(''), unpackCase(asCode('{"ids":["made-up"]}'))], [null, null, null]);
+check('A link can’t add unknown results or bad dates', unpackCase(asCode(JSON.stringify({ ids: [bogo[0].id], logs: { 'bogo-homes': [{ date: '2026-99-99', result: 'asked' }, { date: '2026-12-13', result: 'hacked' }] } }))).logs, {});
+store.caseTitle = '';
+store.logs = {};
+
+// ---------- Typing to Scoop ----------
+store.talk = [];
+store.profile = { topics: ['Housing'], region: 'Asia' };
+const ask = words => scoopAnswer(words);
+const shows = words => (ask(words).stories || []).join();
+check('Asking about the Philippines shows Bogo City', shows('What happened in the Philippines?'), 'bogo');
+check('A spelling mistake still finds Nigeria', shows('any news from nigera'), 'ogijo');
+check('Türkiye works with or without accents', [shows('Türkiye'), shows('turkey earthquake')], ['turkiye', 'turkiye']);
+check('“Who” gives the responsible office', ask('who is responsible for the Bogo homes').text.startsWith('Responsible: Bogo City government'), true);
+check('South Africa doesn’t show other African stories', shows('south africa'), 'sa-toilets');
+check('A topic and a region are used together', shows('pollution in africa'), 'owino,ogijo');
+check('A country we don’t cover is admitted', [ask('tell me about Ghana').text.includes('Ghana yet'), shows('tell me about Ghana')], [true, '']);
+check('Questions about the app get an answer', [ask('how do votes work?').text, ask('How do I report a broken road').text], [HOW.votes, HOW.report]);
+check('Asking for a letter about Kenya points to the right place', [ask('write a letter to kenya').text.includes('choose Records'), shows('write a letter to kenya')], [true, 'owino']);
+check('Nobody replying points to the contact log', ask('nobody is replying to me').text.includes('choose Contact log'), true);
+check('Scoop says it is a program', ask('are you a robot').text.includes('not a person'), true);
+check('A silly question gets a friendly answer', ask('are you a banana?').text.startsWith('No, I’m Scoop'), true);
+check('Keyboard mashing is not answered as a question', ['dbuenujbs', 'asdfghjkl', 'zzzzzz'].map(words => ask(words).text.startsWith('I couldn’t read that')), [true, true, true]);
+check('Unrelated questions are turned down', ['what is the capital of mars', 'write my homework', '2+2'].map(words => ask(words).text.startsWith('I can’t answer that one')), [true, true, true]);
+check('Symbols, emoji and other alphabets are handled', [ask('???').text.startsWith('I didn’t see'), ask('😀').text.startsWith('I didn’t see'), ask('你好').text.includes('only understand English')], [true, true, true]);
+check('Scoop won’t accuse anyone', [ask('is the Nigerian government corrupt').text.startsWith('I can’t say that'), shows('is the Nigerian government corrupt')], [true, '']);
+check('Danger gets a safety answer', ask('someone is threatening me in Kenya').text.includes('emergency services'), true);
+store.talk = [{ who: 'scoop', text: '', stories: ['bogo'] }];
+check('“When was it due” follows on from the last story', ask('when was it due?').text.includes('27 July 2024'), true);
+check('Typed code stays as text', ask('<img src=x onerror=alert(1)>').text.includes('<'), false);
+store.talk = [];
+store.profile = {};
+
+const passed = results.filter(result => result.ok).length;
+document.getElementById('sum').textContent = `${passed} of ${results.length} passed`;
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Promise counter</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400..900&display=swap">
+<style>
+body{margin:0;background:#c8102e;color:#fff;font:400 17px/1.35 "Libre Franklin","Segoe UI",system-ui,sans-serif;padding:18px 20px}
+b{display:block;font-size:72px;line-height:.95;font-weight:850;letter-spacing:-.05em}
+p{margin:6px 0}
+a{color:#fff}
+small{font-size:14px}
+</style>
+</head>
+<body>
+<b id="n"></b><p id="unit"></p><p id="what"></p><small id="note"></small>
+<script src="data.js"></script>
+<script>
+const id = location.hash.slice(1);
+const p = window.STORIES.flatMap(s => s.promises.map(x => ({ ...x, place: s.place }))).find(x => x.id === id);
+const put = (k, v) => { document.getElementById(k).textContent = v; };
+const d = new Date(), now = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+const gap = x => Math.round((now - Date.parse(x + 'T00:00:00Z')) / 86400000);
+if (!p) put('what', 'This promise could not be found.');
+else {
+  const n = p.due ? gap(p.due) : p.since ? gap(p.since) : null;
+  put('n', n === null ? '' : Math.abs(n).toLocaleString('en'));
+  put('unit', n === null ? 'No deadline given' : !p.due ? 'days waiting' : n > 0 ? 'days overdue' : 'days left');
+  put('what', p.what + '. ' + p.place + '.');
+  put('note', 'Latest evidence found: ' + new Date(p.evidenceDate + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + '. Source: ' + p.sources[0].name + '.');
+}
+</script>
+</body>
+</html>
