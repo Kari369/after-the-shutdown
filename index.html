@@ -12,13 +12,19 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400..900&family=Source+Serif+4:wght@400..800&display=swap">
 <link rel="stylesheet" href="style.css">
+<style>body:has(#opening) footer { display: none; } /* no footer links until the app has opened */</style>
 </head>
 <body>
 <header>
   <a class="brand" href="#">After the Shutdown</a>
   <nav id="menu" aria-label="Main"></nav>
 </header>
-<main id="view" tabindex="-1"><p id="opening">Opening the app…</p></main>
+<main id="view" tabindex="-1">
+  <h1>Officials made promises. Who checked?</h1>
+  <p>After the Shutdown helps journalists find promises that still look unfinished, check what happened next, and turn them into the next story.</p>
+  <p id="opening">Opening the app…</p>
+  <noscript><p>This app needs JavaScript. Turn it on in your browser settings, then open this page again.</p></noscript>
+</main>
 <footer>
   <p>Built for the Blindspot hackathon. Check every source before you publish.</p>
   <p><a href="#how">About this app</a> <a href="#start">Change my answers</a></p>
